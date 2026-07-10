@@ -1,0 +1,47 @@
+networks:
+  proxy:
+    external: true
+
+volumes:
+  ollama:
+  open-webui:
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    networks:
+      - proxy
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ollama.rule=Host(`ollama.siddrao.dev`)
+      - traefik.http.routers.ollama.entrypoints=websecure
+      - traefik.http.services.ollama.loadbalancer.server.port=11434
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    networks:
+      - proxy
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - open-webui:/app/backend/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.open-webui.rule=Host(`chat.siddrao.dev`)
+      - traefik.http.routers.open-webui.entrypoints=websecure
+      - traefik.http.services.open-webui.loadbalancer.server.port=8080
