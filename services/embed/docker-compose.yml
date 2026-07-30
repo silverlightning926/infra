@@ -1,0 +1,35 @@
+networks:
+  proxy:
+    external: true
+
+volumes:
+  tei:
+
+services:
+  tei:
+    image: ghcr.io/huggingface/text-embeddings-inference:86-latest
+    container_name: tei
+    restart: unless-stopped
+    networks:
+      - proxy
+    volumes:
+      - tei:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+    command:
+      - --model-id=sentence-transformers/all-MiniLM-L6-v2
+      - --dtype=float16
+      - --auto-truncate
+      - --max-batch-tokens=65536
+      - --max-client-batch-size=256
+      - --max-concurrent-requests=1024
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tei.rule=Host(`embed.siddrao.dev`)
+      - traefik.http.routers.tei.entrypoints=websecure
+      - traefik.http.services.tei.loadbalancer.server.port=80
